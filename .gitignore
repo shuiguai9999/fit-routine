@@ -1,0 +1,15 @@
+# OS/editor noise
+.DS_Store
+Thumbs.db
+
+# Logs and local scratch
+*.log
+.env
+.env.*
+
+# Dependency/build folders for future migrations
+node_modules/
+dist/
+build/
+.vite/
+

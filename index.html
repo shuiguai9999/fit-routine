@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1f6f5b" />
+    <title>Fit Routine</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Fit Routine</p>
+          <h1 id="page-title">今日执行</h1>
+        </div>
+        <button id="reset-today" class="icon-button" type="button" title="重置今日勾选">↻</button>
+      </header>
+
+      <main id="view" class="view" aria-live="polite"></main>
+
+      <nav class="tabbar" aria-label="主要导航">
+        <button class="tab is-active" type="button" data-route="today">今日</button>
+        <button class="tab" type="button" data-route="plans">方案</button>
+        <button class="tab" type="button" data-route="shopping">采购</button>
+        <button class="tab" type="button" data-route="prep">备餐</button>
+        <button class="tab" type="button" data-route="log">记录</button>
+      </nav>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
