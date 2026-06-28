@@ -31,7 +31,9 @@ Fit Routine 是一个自用的手机优先 PWA，用来沉淀健康方案、每�
 - `src/store.js`：本地状态存储。
 - `src/app.js`：页面渲染和交互。
 - `service-worker.js`：PWA 离线缓存。
-- `docs/dev-log.md`：开发日志。
+- `docs/github-pages-start.md`：GitHub Pages 起步说明。
+
+开发日志属于私人上下文，保留在本地但不纳入公开仓库。
 
 ## 本地运行
 
