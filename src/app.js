@@ -1,4 +1,6 @@
 import {
+  defaultMembers,
+  familyRequirementsCard,
   inventoryItems,
   ingredientGroups,
   planCards,
@@ -20,6 +22,7 @@ let route = "today";
 const pageTitles = {
   today: "今日执行",
   plans: "方案库",
+  members: "家庭成员",
   shopping: "采购清单",
   prep: "备餐手册",
   log: "执行记录"
@@ -70,6 +73,42 @@ function getInventoryValue(id) {
   return Number.isFinite(Number(state.inventory?.[id])) ? Number(state.inventory[id]) : 0;
 }
 
+function activeMember() {
+  const members = Array.isArray(state.members) && state.members.length > 0 ? state.members : defaultMembers;
+  state.members = members;
+  return members.find((member) => member.id === state.activeMemberId) || members[0];
+}
+
+function doctorStatusLabel(status) {
+  return {
+    confirmed: "医生/营养师已确认",
+    pending: "待确认",
+    not_needed: "本人自用/暂不需要"
+  }[status] || "待确认";
+}
+
+function fieldValue(id) {
+  return document.querySelector(`#${id}`)?.value.trim() || "";
+}
+
+function textField(id, label, value, placeholder = "") {
+  return `
+    <label class="form-field">
+      <span>${escapeHtml(label)}</span>
+      <input id="${escapeHtml(id)}" type="text" value="${escapeHtml(value || "")}" placeholder="${escapeHtml(placeholder)}" />
+    </label>
+  `;
+}
+
+function textAreaField(id, label, value, placeholder = "") {
+  return `
+    <label class="form-field">
+      <span>${escapeHtml(label)}</span>
+      <textarea id="${escapeHtml(id)}" rows="3" placeholder="${escapeHtml(placeholder)}">${escapeHtml(value || "")}</textarea>
+    </label>
+  `;
+}
+
 function lowInventoryItems() {
   return inventoryItems.filter((item) => getInventoryValue(item.id) <= item.lowAt);
 }
@@ -100,6 +139,7 @@ function nextActionCard() {
 
 function renderToday() {
   const routine = routines[state.mode] || routines.standard;
+  const member = activeMember();
   const day = todayKey();
   const checked = state.checked[day] || {};
   const meals = routine.meals
@@ -114,6 +154,14 @@ function renderToday() {
     .join("");
 
   view.innerHTML = `
+    <section class="member-strip">
+      <div>
+        <p class="eyebrow">当前成员</p>
+        <strong>${escapeHtml(member.name)}</strong>
+        <span>${escapeHtml(member.relation || "未填写关系")} · ${escapeHtml(doctorStatusLabel(member.doctorStatus))}</span>
+      </div>
+      <button class="secondary small-action" type="button" data-route="members">编辑</button>
+    </section>
     <section class="hero-panel">
       <p class="eyebrow">今天模式</p>
       <div class="segmented" role="tablist">
@@ -125,6 +173,12 @@ function renderToday() {
       ${nutrientGrid(routine.nutrition)}
     </section>
     ${nextActionCard()}
+    <section class="card">
+      <h2>${escapeHtml(member.name)}的执行提醒</h2>
+      <p>${escapeHtml(member.dailyPlan || "还没有填写成员方案。")}</p>
+      <p>${escapeHtml(member.proteinPlan || "还没有填写蛋白质/营养边界。")}</p>
+      ${member.doctorStatus === "pending" ? `<p class="warning-text">这份成员方案还没有医生/营养师确认。老人、慢病、多重用药场景下，不要自动提高蛋白质摄入。</p>` : ""}
+    </section>
     ${meals}
     <section class="card">
       <h2>今日底线</h2>
@@ -212,6 +266,84 @@ function renderPlans() {
           `
         )
         .join("")}
+      <article class="card reminder-card">
+        <p class="eyebrow">README 给自己</p>
+        <h2>${escapeHtml(familyRequirementsCard.title)}</h2>
+        <p>${escapeHtml(familyRequirementsCard.intro)}</p>
+        ${familyRequirementsCard.sections
+          .map(
+            (section) => `
+              <details class="audit-item">
+                <summary>${escapeHtml(section.title)}</summary>
+                <ul class="plain-list">
+                  ${section.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+                </ul>
+              </details>
+            `
+          )
+          .join("")}
+      </article>
+    </section>
+  `;
+}
+
+function renderMembers() {
+  const member = activeMember();
+  view.innerHTML = `
+    <section class="hero-panel">
+      <p class="eyebrow">成员选择</p>
+      <div class="member-pills">
+        ${state.members
+          .map(
+            (item) => `
+              <button class="${item.id === member.id ? "is-selected" : ""}" type="button" data-member="${escapeHtml(item.id)}">
+                ${escapeHtml(item.name)}
+              </button>
+            `
+          )
+          .join("")}
+      </div>
+      <div class="button-row">
+        <button class="secondary" id="add-member" type="button">新增成员</button>
+        <button class="secondary" id="delete-member" type="button">删除当前</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>本地编辑</h2>
+      <p>这里填写的家人信息只保存在当前浏览器本地。不要把导出的 JSON 或真实健康资料提交到公开 GitHub 仓库。</p>
+      <div class="field-grid">
+        ${textField("member-name", "姓名/称呼", member.name, "例如：爸爸")}
+        ${textField("member-relation", "关系", member.relation, "例如：老人/家人")}
+      </div>
+      ${textAreaField("member-goal", "目标", member.goal, "例如：温和增加蛋白，维持力气和体重")}
+      ${textAreaField("member-daily-plan", "每日方案", member.dailyPlan, "写成家属能照着执行的版本")}
+      ${textAreaField("member-protein-plan", "蛋白质/营养边界", member.proteinPlan, "例如：待医生确认；先不猛加蛋白")}
+      ${textAreaField("member-reminders", "提醒方式", member.reminders, "例如：早餐后提醒一杯奶；周末复盘")}
+    </section>
+
+    <section class="card">
+      <h2>医生确认字段</h2>
+      <label class="form-field">
+        <span>确认状态</span>
+        <select id="member-doctor-status">
+          <option value="pending" ${member.doctorStatus === "pending" ? "selected" : ""}>待医生/营养师确认</option>
+          <option value="confirmed" ${member.doctorStatus === "confirmed" ? "selected" : ""}>已确认</option>
+          <option value="not_needed" ${member.doctorStatus === "not_needed" ? "selected" : ""}>本人自用/暂不需要</option>
+        </select>
+      </label>
+      ${textAreaField("member-doctor-note", "医生/营养师建议", member.doctorNote, "记录来源、日期、蛋白/钠/钾/磷/液体等限制")}
+      ${textAreaField("member-red-flags", "异常提醒", member.redFlags, "例如：水肿、食欲差、低血糖、体重快速变化")}
+    </section>
+
+    <section class="card">
+      <h2>信息清单</h2>
+      ${textAreaField("member-info-checklist", "基础信息", member.infoChecklist, "年龄、身高体重、牙口吞咽、食欲、活动能力")}
+      ${textAreaField("member-conditions", "疾病/手术史", member.conditions, "肾病、糖尿病、高血压、心衰、痛风、住院/手术")}
+      ${textAreaField("member-medications", "用药/保健品", member.medications, "处方药、非处方药、保健品、中草药")}
+      ${textAreaField("member-restrictions", "忌口/药食禁忌", member.restrictions, "葡萄柚、维生素K、钾盐、低盐、限水等")}
+      ${textAreaField("member-labs", "体检指标", member.labs, "eGFR、肌酐、尿蛋白、钾钠磷钙、HbA1c、白蛋白")}
+      <button class="primary" id="save-member" type="button">保存当前成员</button>
     </section>
   `;
 }
@@ -331,7 +463,7 @@ function renderLog() {
         .map(
           (log) => `
             <article class="card compact">
-              <p class="eyebrow">${escapeHtml(log.date)} · ${escapeHtml(routines[log.mode]?.name || "未选择模式")}</p>
+              <p class="eyebrow">${escapeHtml(log.date)} · ${escapeHtml(log.memberName || "未记录成员")} · ${escapeHtml(routines[log.mode]?.name || "未选择模式")}</p>
               <h2>${escapeHtml(log.completion || "未记录")} · ${escapeHtml(log.energy || "未记录")}</h2>
               <p>${escapeHtml(log.note)}</p>
             </article>
@@ -349,6 +481,7 @@ function render() {
 
   if (route === "today") renderToday();
   if (route === "plans") renderPlans();
+  if (route === "members") renderMembers();
   if (route === "shopping") renderShopping();
   if (route === "prep") renderPrep();
   if (route === "log") renderLog();
@@ -379,6 +512,9 @@ async function importState(file) {
     ...state,
     ...incoming,
     checked: { ...state.checked, ...(incoming.checked || {}) },
+    inventory: { ...state.inventory, ...(incoming.inventory || {}) },
+    members: incoming.members || state.members,
+    activeMemberId: incoming.activeMemberId || state.activeMemberId,
     shopping: { ...state.shopping, ...(incoming.shopping || {}) },
     logs: [...(incoming.logs || []), ...(state.logs || [])].slice(0, 60)
   });
@@ -407,8 +543,9 @@ document.body.addEventListener("click", (event) => {
     const completion = document.querySelector("#log-completion")?.value || "未记录";
     const energy = document.querySelector("#log-energy")?.value || "未记录";
     const note = input.value.trim();
+    const member = activeMember();
     if (!note) return;
-    state.logs.unshift({ date: todayKey(), mode: state.mode, completion, energy, note });
+    state.logs.unshift({ date: todayKey(), mode: state.mode, memberId: member.id, memberName: member.name, completion, energy, note });
     state.logs = state.logs.slice(0, 60);
     persist();
     render();
@@ -422,6 +559,66 @@ document.body.addEventListener("click", (event) => {
 
   if (event.target.id === "export-state") {
     downloadState();
+  }
+
+  const memberButton = event.target.closest("[data-member]");
+  if (memberButton) {
+    state.activeMemberId = memberButton.dataset.member;
+    persist();
+    render();
+    return;
+  }
+
+  if (event.target.id === "add-member") {
+    const id = `member-${Date.now()}`;
+    state.members.push({
+      ...defaultMembers[1],
+      id,
+      name: "新成员",
+      relation: "家人",
+      doctorStatus: "pending"
+    });
+    state.activeMemberId = id;
+    persist();
+    render();
+    return;
+  }
+
+  if (event.target.id === "delete-member") {
+    if (state.members.length <= 1) {
+      alert("至少保留一个成员。");
+      return;
+    }
+    const member = activeMember();
+    if (!confirm(`删除 ${member.name} 的本地资料？`)) return;
+    state.members = state.members.filter((item) => item.id !== member.id);
+    state.activeMemberId = state.members[0].id;
+    persist();
+    render();
+    return;
+  }
+
+  if (event.target.id === "save-member") {
+    const member = activeMember();
+    Object.assign(member, {
+      name: fieldValue("member-name") || "未命名成员",
+      relation: fieldValue("member-relation"),
+      goal: fieldValue("member-goal"),
+      dailyPlan: fieldValue("member-daily-plan"),
+      proteinPlan: fieldValue("member-protein-plan"),
+      reminders: fieldValue("member-reminders"),
+      doctorStatus: document.querySelector("#member-doctor-status")?.value || "pending",
+      doctorNote: fieldValue("member-doctor-note"),
+      redFlags: fieldValue("member-red-flags"),
+      infoChecklist: fieldValue("member-info-checklist"),
+      conditions: fieldValue("member-conditions"),
+      medications: fieldValue("member-medications"),
+      restrictions: fieldValue("member-restrictions"),
+      labs: fieldValue("member-labs")
+    });
+    persist();
+    render();
+    return;
   }
 
   const inventoryButton = event.target.closest("[data-inventory]");
