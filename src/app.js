@@ -17,6 +17,7 @@ const view = document.querySelector("#view");
 const title = document.querySelector("#page-title");
 const tabs = [...document.querySelectorAll(".tab")];
 const resetButton = document.querySelector("#reset-today");
+const globalMemberSelect = document.querySelector("#global-member-select");
 let route = "today";
 
 const pageTitles = {
@@ -109,6 +110,14 @@ function textAreaField(id, label, value, placeholder = "") {
   `;
 }
 
+function renderGlobalMemberSelect() {
+  if (!globalMemberSelect) return;
+  const members = Array.isArray(state.members) && state.members.length > 0 ? state.members : defaultMembers;
+  globalMemberSelect.innerHTML = members
+    .map((member) => `<option value="${escapeHtml(member.id)}" ${member.id === state.activeMemberId ? "selected" : ""}>${escapeHtml(member.name)}</option>`)
+    .join("");
+}
+
 function lowInventoryItems() {
   return inventoryItems.filter((item) => getInventoryValue(item.id) <= item.lowAt);
 }
@@ -154,14 +163,6 @@ function renderToday() {
     .join("");
 
   view.innerHTML = `
-    <section class="member-strip">
-      <div>
-        <p class="eyebrow">当前成员</p>
-        <strong>${escapeHtml(member.name)}</strong>
-        <span>${escapeHtml(member.relation || "未填写关系")} · ${escapeHtml(doctorStatusLabel(member.doctorStatus))}</span>
-      </div>
-      <button class="secondary small-action" type="button" data-route="members">编辑</button>
-    </section>
     <section class="hero-panel">
       <p class="eyebrow">今天模式</p>
       <div class="segmented" role="tablist">
@@ -202,9 +203,32 @@ function renderToday() {
   `;
 }
 
+function familyRequirementsMarkup() {
+  return `
+    <article class="card reminder-card">
+      <p class="eyebrow">README 给自己</p>
+      <h2>${escapeHtml(familyRequirementsCard.title)}</h2>
+      <p>${escapeHtml(familyRequirementsCard.intro)}</p>
+      ${familyRequirementsCard.sections
+        .map(
+          (section) => `
+            <details class="audit-item" open>
+              <summary>${escapeHtml(section.title)}</summary>
+              <ul class="plain-list">
+                ${section.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+              </ul>
+            </details>
+          `
+        )
+        .join("")}
+    </article>
+  `;
+}
+
 function renderPlans() {
   view.innerHTML = `
     <section class="stack">
+      ${familyRequirementsMarkup()}
       ${Object.values(routines)
         .map(
           (routine) => `
@@ -266,23 +290,6 @@ function renderPlans() {
           `
         )
         .join("")}
-      <article class="card reminder-card">
-        <p class="eyebrow">README 给自己</p>
-        <h2>${escapeHtml(familyRequirementsCard.title)}</h2>
-        <p>${escapeHtml(familyRequirementsCard.intro)}</p>
-        ${familyRequirementsCard.sections
-          .map(
-            (section) => `
-              <details class="audit-item">
-                <summary>${escapeHtml(section.title)}</summary>
-                <ul class="plain-list">
-                  ${section.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-                </ul>
-              </details>
-            `
-          )
-          .join("")}
-      </article>
     </section>
   `;
 }
@@ -476,6 +483,7 @@ function renderLog() {
 
 function render() {
   title.textContent = pageTitles[route];
+  renderGlobalMemberSelect();
   tabs.forEach((tab) => tab.classList.toggle("is-active", tab.dataset.route === route));
   resetButton.hidden = route !== "today";
 
@@ -633,6 +641,13 @@ document.body.addEventListener("click", (event) => {
 });
 
 document.body.addEventListener("change", (event) => {
+  if (event.target.matches("#global-member-select")) {
+    state.activeMemberId = event.target.value;
+    persist();
+    render();
+    return;
+  }
+
   if (event.target.matches("#import-state")) {
     const file = event.target.files?.[0];
     if (file) importState(file).catch(() => alert("导入失败：文件格式不正确。"));
