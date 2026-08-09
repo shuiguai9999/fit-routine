@@ -1,7 +1,7 @@
 {
   "name": "Fit Routine",
   "short_name": "Fit",
-  "description": "Personal routine dashboard for meals, shopping, prep, and daily execution.",
+  "description": "低阻力膳食、采购、备餐、锻炼与趋势记录工具。",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f7f5ef",

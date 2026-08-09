@@ -7,6 +7,10 @@ Thumbs.db
 .env
 .env.*
 docs/dev-log.md
+Fit_Routine_项目全流程复盘.txt
+fit-routine-*.json
+private/
+exports/
 
 # Dependency/build folders for future migrations
 node_modules/
